@@ -1,0 +1,572 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>找錯字大挑戰</title>
+<style>
+  :root{
+    --bg:#f6f1e7; --card:#ffffff; --ink:#3a3226; --accent:#c0392b;
+    --accent2:#1e6f5c; --gold:#d4a017; --line:#e6dcc8;
+    --wrong:#e74c3c; --right:#27ae60; --sel:#f39c12;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    background-image:radial-gradient(circle at 20% 10%, #fdf8ee 0%, transparent 50%),
+                     radial-gradient(circle at 80% 90%, #f0e8d8 0%, transparent 50%);
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:28px 20px;
+        min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;}
+  header{text-align:center; margin-bottom:20px;}
+  header h1{font-size:2.4rem; letter-spacing:.35em; color:var(--accent); text-indent:.35em;}
+  header p{color:#8a7f6b; margin-top:8px; font-size:1.05rem;}
+  #app{flex:1; display:flex; flex-direction:column;}
+  #app > .fade{flex:1; display:flex; flex-direction:column; justify-content:center;}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px;
+        padding:32px 28px; box-shadow:0 4px 16px rgba(90,70,40,.08); margin-bottom:16px;
+        font-size:1.05rem;}
+
+  /* home */
+  .mode-btn{display:block; width:100%; text-align:left; background:var(--card);
+    border:2px solid var(--line); border-radius:16px; padding:28px 30px; margin-bottom:18px;
+    cursor:pointer; transition:.15s; font-family:inherit;}
+  .mode-btn:hover{border-color:var(--gold); transform:translateY(-2px);
+    box-shadow:0 6px 18px rgba(90,70,40,.12);}
+  .mode-btn .t{font-size:1.5rem; font-weight:700; color:var(--ink);}
+  .mode-btn .t .emoji{margin-right:8px;}
+  .mode-btn .d{color:#8a7f6b; margin-top:8px; font-size:1.02rem; line-height:1.6;}
+
+  /* progress */
+  .topbar{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  .round{font-weight:700; color:var(--accent2);}
+  .quit{background:none; border:none; color:#a09580; cursor:pointer; font-size:.9rem;
+        font-family:inherit; text-decoration:underline;}
+  .dots{display:flex; gap:6px; margin-bottom:18px; justify-content:center;}
+  .dot{width:12px; height:12px; border-radius:50%; background:#e0d5bf;}
+  .dot.done{background:var(--accent2);}
+  .dot.now{background:var(--gold); transform:scale(1.25);}
+
+  .hint{text-align:center; color:#8a7f6b; margin-bottom:18px; font-size:1.05rem; line-height:1.7;}
+
+  /* character tiles */
+  .chars{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-bottom:24px;}
+  .ch{width:76px; height:76px; font-size:2.4rem; display:flex; align-items:center; justify-content:center;
+      background:#fdfaf3; border:2px solid var(--line); border-radius:12px; cursor:pointer;
+      font-family:"Noto Serif TC","PMingLiU",serif; font-weight:700; transition:.12s; user-select:none;}
+  .ch:hover{border-color:var(--gold);}
+  .ch.selected{background:#fff3d6; border-color:var(--sel); box-shadow:0 0 0 3px rgba(243,156,18,.25);}
+  .ch.locked{cursor:default;}
+  .ch.locked:hover{border-color:var(--line);}
+  .ch.reveal-wrong{background:#fdecea; border-color:var(--wrong); color:var(--wrong);
+      text-decoration:line-through;}
+  .ch.reveal-right{background:#e9f7ef; border-color:var(--right); color:var(--right);}
+  .ch.current{box-shadow:0 0 0 4px rgba(231,76,60,.25); animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(231,76,60,.25);}
+                   50%{box-shadow:0 0 0 8px rgba(231,76,60,.1);}}
+  @media (max-width:480px){ .ch{width:56px; height:56px; font-size:1.8rem;} }
+
+  .actions{text-align:center;}
+  .btn{background:var(--accent); color:#fff; border:none; border-radius:999px;
+       padding:12px 40px; font-size:1.05rem; font-weight:700; cursor:pointer;
+       font-family:inherit; letter-spacing:.15em; transition:.15s;}
+  .btn:hover{filter:brightness(1.1); transform:translateY(-1px);}
+  .btn:disabled{background:#cfc4ad; cursor:not-allowed; transform:none;}
+  .btn.green{background:var(--accent2);}
+  .btn.ghost{background:none; color:var(--accent2); border:2px solid var(--accent2);}
+
+  /* fix phase options */
+  .fix-q{text-align:center; font-size:1.15rem; margin-bottom:16px; line-height:1.7;}
+  .fix-q b{color:var(--wrong); font-size:1.45rem;}
+  .opts{display:flex; gap:14px; justify-content:center; flex-wrap:wrap;}
+  .opt{width:82px; height:82px; font-size:2.4rem; font-family:"Noto Serif TC","PMingLiU",serif;
+       font-weight:700; background:#fdfaf3; border:2px solid var(--line); border-radius:14px;
+       cursor:pointer; transition:.12s;}
+  .opt:hover{border-color:var(--gold); transform:translateY(-2px);}
+  .opt.picked-right{background:#e9f7ef; border-color:var(--right); color:var(--right);}
+  .opt.picked-wrong{background:#fdecea; border-color:var(--wrong); color:var(--wrong);}
+  .opt.show-right{background:#e9f7ef; border-color:var(--right); color:var(--right);}
+  .opt:disabled{cursor:default; transform:none;}
+
+  /* result */
+  .verdict{text-align:center; font-size:1.5rem; font-weight:800; margin-bottom:10px;}
+  .verdict.good{color:var(--right);} .verdict.bad{color:var(--wrong);}
+  .correct-answer{text-align:center; font-size:2rem; font-family:"Noto Serif TC",serif;
+      font-weight:700; letter-spacing:.2em; margin-bottom:18px; color:var(--ink);}
+  .correct-answer .fixed{color:var(--right); border-bottom:3px solid var(--right);}
+  .explain{background:#fdfaf3; border-left:4px solid var(--gold); border-radius:8px;
+      padding:18px 22px; line-height:1.95; margin-bottom:22px; font-size:1.08rem;}
+  .explain .label{font-weight:700; color:var(--accent2); display:block; margin-bottom:4px;}
+
+  .photo-box{border-radius:12px; overflow:hidden; margin-bottom:16px; background:#efe8d8;
+      min-height:180px; display:flex; align-items:center; justify-content:center;}
+  .photo-box img{width:100%; height:auto; display:block; max-height:340px; object-fit:cover;}
+  .photo-fallback{padding:40px; text-align:center; color:#a09580; font-size:3rem;}
+  .photo-credit{font-size:.75rem; color:#b0a68f; text-align:right; margin:-6px 0 14px;}
+  .gal-nav{display:flex; align-items:center; justify-content:center; gap:14px; margin:0 0 16px;}
+  .gal-btn{width:44px; height:44px; border-radius:50%; border:2px solid var(--line);
+      background:#fff; cursor:pointer; font-size:1.4rem; color:var(--ink); line-height:1;
+      font-family:inherit; transition:.12s;}
+  .gal-btn:hover{border-color:var(--gold); transform:scale(1.08);}
+  .gal-dots{display:flex; gap:8px;}
+  .gal-dot{width:12px; height:12px; border-radius:50%; background:#ddd2b8; cursor:pointer;}
+  .gal-dot.on{background:var(--accent2); transform:scale(1.2);}
+  .kw{font-size:1.3em; color:var(--accent); font-weight:800;}
+  .features{list-style:none; margin-bottom:20px;}
+  .features li{padding:12px 0 12px 38px; position:relative; line-height:1.9;
+      border-bottom:1px dashed var(--line);}
+  .features li:last-child{border-bottom:none;}
+  .features li::before{content:attr(data-n); position:absolute; left:0; top:14px;
+      width:26px; height:26px; border-radius:50%; background:var(--accent2); color:#fff;
+      display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:700;}
+
+  /* end */
+  .end{text-align:center;}
+  .end .big{font-size:3rem; margin-bottom:10px;}
+  .end h2{margin-bottom:8px; color:var(--accent2);}
+  .end p{color:#8a7f6b; margin-bottom:24px; line-height:1.7;}
+  .end .actions{display:flex; gap:12px; justify-content:center; flex-wrap:wrap;}
+
+  .fade{animation:fade .35s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+
+  /* 桌機大螢幕：整體放大 */
+  @media (min-width:1000px){
+    html{font-size:20px;}
+    .wrap{max-width:960px;}
+    .ch{width:96px; height:96px; font-size:3.1rem; border-radius:16px;}
+    .opt{width:104px; height:104px; font-size:3.1rem;}
+    .dot{width:15px; height:15px;}
+    .card{padding:40px 48px;}
+    .btn{padding:14px 52px; font-size:1.15rem;}
+    .photo-box img{max-height:420px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>找錯字大挑戰</h1>
+    <p id="subtitle">睜大眼睛，揪出隱藏的錯字！</p>
+  </header>
+  <div id="app"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 題庫：成語版 ---------- */
+const IDIOMS = [
+  {shown:"再接再勵", answer:"再接再厲",
+   errors:[{pos:3, right:"厲", opts:["厲","礪","歷","麗"]}],
+   meaning:"指公雞相鬥前先磨利嘴喙，比喻一次又一次地繼續努力、奮勉不懈。「厲」同「礪」，是磨利的意思，所以不能寫成鼓「勵」的勵。"},
+  {shown:"迫不急待", answer:"迫不及待",
+   errors:[{pos:2, right:"及", opts:["及","即","極","吉"]}],
+   meaning:"形容心情急切，一刻也不能等待。「及」是「來得及」的及，指等不到那個時候，並非「急躁」的急。"},
+  {shown:"穿流不息", answer:"川流不息",
+   errors:[{pos:0, right:"川", opts:["川","傳","船","泉"]}],
+   meaning:"像河川的水流一樣連續不斷，多用來形容行人、車輛往來不絕。「川」指河流，不是「穿越」的穿。"},
+  {shown:"名列前矛", answer:"名列前茅",
+   errors:[{pos:3, right:"茅", opts:["茅","毛","苗","予"]}],
+   meaning:"指成績或名次排在前面。古代楚國軍隊行軍時，前導部隊以茅草為旗，稱為「前茅」，因此是草字頭的「茅」，不是長「矛」的矛。"},
+  {shown:"出類拔粹", answer:"出類拔萃",
+   errors:[{pos:3, right:"萃", opts:["萃","翠","悴","卒"]}],
+   meaning:"形容才能特出，超越眾人。「萃」指草叢生的樣子，引申為聚集、群體；「出類拔萃」就是超出同類、高出群體，不是「純粹」的粹。"},
+  {shown:"委屈求全", answer:"委曲求全",
+   errors:[{pos:1, right:"曲", opts:["曲","取","渠","趨"]}],
+   meaning:"指勉強遷就、忍讓，以求保全大局。「委曲」是曲意遷就的意思，和受了「委屈」（受到不公平對待）不同。"},
+  {shown:"走頭無路", answer:"走投無路",
+   errors:[{pos:1, right:"投", opts:["投","途","徒","偷"]}],
+   meaning:"指無處可以投奔，比喻陷入絕境、毫無辦法。「投」是投奔的意思，不是「前頭」的頭。"},
+  {shown:"一愁莫展", answer:"一籌莫展",
+   errors:[{pos:1, right:"籌", opts:["籌","綢","酬","稠"]}],
+   meaning:"指一點計策也施展不出，形容毫無辦法。「籌」原指計數用的竹片，引申為計策、辦法，不是「發愁」的愁。"},
+  {shown:"貌和神離", answer:"貌合神離",
+   errors:[{pos:1, right:"合", opts:["合","河","何","盒"]}],
+   meaning:"指表面上關係融洽密切，實際上心思各異。「合」是契合、相合的意思，與「神離」相對，不是「和氣」的和。"},
+  {shown:"按步就班", answer:"按部就班",
+   errors:[{pos:1, right:"部", opts:["部","布","埠","簿"]}],
+   meaning:"指做事依照一定的層次、條理進行。語出陸機〈文賦〉「選義按部，考辭就班」，「部」指門類、類別，不是腳「步」的步。"}
+];
+
+/* ---------- 題庫：臺灣景點版 ---------- */
+const SPOTS = [
+  {shown:"日月譚", answer:"日月潭", wiki:"日月潭",
+   errors:[{pos:2, right:"潭", opts:["潭","壇","談","彈"]}],
+   features:["**臺灣最大的天然湖泊**，湖面以拉魯島為界，東側形如日輪、西側狀似月鉤，因而得名。",
+     "**環湖自行車道**曾被國外媒體評選為全球最美自行車道之一，還可搭乘**日月潭纜車**俯瞰湖景。",
+     "是邵族的世居之地，每年**萬人泳渡**與**邵族豐年祭**都是著名盛事。"]},
+  {shown:"阿裡山", answer:"阿里山", wiki:"阿里山國家風景區",
+   errors:[{pos:1, right:"里", opts:["里","理","鯉","俚"]}],
+   features:["日出、雲海、晚霞、森林與高山鐵路合稱**「阿里山五奇」**，**祝山觀日平臺**是賞日出勝地。",
+     "百年歷史的**阿里山森林小火車**蜿蜒上山，是世界少見的高山森林鐵道。",
+     "園區內有**千年紅檜神木群**，春天**櫻花**盛開，是熱門賞櫻景點。"]},
+  {shown:"太魯擱國家公園", answer:"太魯閣國家公園", wiki:"太魯閣國家公園",
+   errors:[{pos:2, right:"閣", opts:["閣","格","各","鴿"]}],
+   features:["以世界級的**大理石峽谷**聞名，立霧溪億萬年來切割出深邃壯麗的峽谷地形。",
+     "**燕子口、九曲洞**等步道沿峭壁開鑿，抬頭僅見一線天，景色震撼。",
+     "「太魯閣」之名源自原住民**太魯閣族**，園區保存豐富的族群文化與生態。"]},
+  {shown:"野柳地值公圓", answer:"野柳地質公園", wiki:"野柳地質公園",
+   errors:[{pos:3, right:"質", opts:["質","植","直","置"]},
+           {pos:5, right:"園", opts:["園","原","員","元"]}],
+   features:["招牌地標**「女王頭」**是歷經數千年風化的蕈狀岩，優雅頸線宛如戴著皇冠的女王。",
+     "海岸遍布**蕈狀岩、燭台石、仙女鞋**等奇岩，是世界知名的**海蝕地形**教室。",
+     "位於新北市**萬里**的岬角上，可近距離觀察海浪、岩層與時間共同雕刻的作品。"]},
+  {shown:"九分老街", answer:"九份老街", wiki:"九份",
+   errors:[{pos:1, right:"份", opts:["份","芬","紛","奮"]}],
+   features:["依山而建的山城，**紅燈籠**點亮的石階與**茶樓夜景**充滿懷舊氛圍。",
+     "昔日因**採金礦**而繁華，礦業沒落後轉型為觀光老街，保留濃厚的礦山風情。",
+     "**芋圓、草仔粿**等小吃遠近馳名，基山街總是人聲鼎沸。"]},
+  {shown:"懇丁國家公園", answer:"墾丁國家公園", wiki:"墾丁國家公園",
+   errors:[{pos:0, right:"墾", opts:["墾","肯","啃","坑"]}],
+   features:["成立於 1984 年，是**臺灣第一座國家公園**，同時涵蓋陸域與海域生態。",
+     "**白沙灣、南灣**等海灘水質清澈，浮潛、衝浪等**水上活動**盛行。",
+     "**鵝鑾鼻燈塔**矗立臺灣最南端，與**龍磐草原**的壯闊海景同為必訪景點。"]},
+  {shown:"仕林夜市", answer:"士林夜市", wiki:"士林夜市",
+   errors:[{pos:0, right:"士", opts:["士","市","式","是"]}],
+   features:["**臺北規模最大**、名氣最響亮的夜市之一，是國際旅客造訪臺北的必遊景點。",
+     "**大餅包小餅、豪大大雞排**、蚵仔煎等經典小吃都發跡於此。",
+     "鄰近**捷運劍潭站**，結合市場、商圈與廟口文化，越夜越熱鬧。"]},
+  {shown:"中正記念堂", answer:"中正紀念堂", wiki:"中正紀念堂",
+   errors:[{pos:2, right:"紀", opts:["紀","計","己","基"]}],
+   features:["**藍瓦白牆**的宏偉建築仿北京天壇形制，八角攢尖頂象徵「八德」。",
+     "每逢整點的**儀隊交接儀式**動作整齊劃一，是遊客爭相觀賞的焦點。",
+     "前方**自由廣場**兩側為國家戲劇院與國家音樂廳，是臺北重要的藝文中心。"]},
+  {shown:"淡水魚人瑪頭", answer:"淡水漁人碼頭", wiki:"淡水漁人碼頭",
+   errors:[{pos:2, right:"漁", opts:["漁","娛","愉","虞"]},
+           {pos:4, right:"碼", opts:["碼","馬","螞","罵"]}],
+   features:["橫跨港區的白色**「情人橋」**造型如揚起的風帆，是欣賞**淡水夕陽**的最佳地點。",
+     "沿岸**木棧道**長三百多公尺，可散步看海、觀賞遊艇與漁船進出。",
+     "碼頭邊聚集**海鮮餐廳**與街頭表演，傍晚時分最富浪漫氣息。"]},
+  {shown:"清靜農場", answer:"清境農場", wiki:"清境農場",
+   errors:[{pos:1, right:"境", opts:["境","鏡","竟","敬"]}],
+   features:["位於南投**海拔約 1,700 公尺**的高山上，視野遼闊，可遠眺中央山脈與奇萊山。",
+     "**青青草原**上綿羊成群，**「綿羊秀」**剃毛表演與馬術秀是招牌節目。",
+     "山坡上歐風民宿林立，景致宛如童話村莊，因此有**「臺灣小瑞士」**的美名。"]}
+];
+
+/* ---------- 狀態 ---------- */
+const app = document.getElementById("app");
+const subtitle = document.getElementById("subtitle");
+let mode = null;          // "idiom" | "spot"
+let qIndex = 0;
+let selected = new Set(); // 玩家選取的字位置
+let fixIdx = 0;           // 正在修正第幾個錯字
+let fixResults = [];      // 每個錯字修正是否正確
+let selectionCorrect = false;
+const imgCache = {};      // wiki title -> {src, ok}
+
+function bank(){ return mode === "idiom" ? IDIOMS : SPOTS; }
+function q(){ return bank()[qIndex]; }
+function esc(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function fmt(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<b class="kw">$1</b>'); }
+
+/* ---------- 圖片預載（瀏覽器端向維基百科／維基共享資源取得多張照片） ---------- */
+function prefetchImages(){
+  SPOTS.forEach(s => {
+    if (imgCache[s.wiki]) return;
+    const entry = imgCache[s.wiki] = {list:[], pending:true};
+    const api = "https://zh.wikipedia.org/api/rest_v1/";
+    const bigger = u => u.replace(/\/(\d+)px-/, "/1200px-");
+    const pSum = fetch(api + "page/summary/" + encodeURIComponent(s.wiki))
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    const pMed = fetch(api + "page/media-list/" + encodeURIComponent(s.wiki))
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+    Promise.all([pSum, pMed]).then(([sum, med]) => {
+      const list = [];
+      const add = u => { if (u && !list.some(x => x.split("px-").pop() === u.split("px-").pop())) list.push(u); };
+      if (sum) {
+        const t = sum.thumbnail && sum.thumbnail.source;
+        const o = sum.originalimage && sum.originalimage.source;
+        add(t ? bigger(t) : o);
+      }
+      if (med && Array.isArray(med.items)) {
+        med.items
+          .filter(it => it.type === "image" && it.srcset && it.srcset.length &&
+                  /\.jpe?g$/i.test(it.title || "") &&
+                  !/map|logo|flag|icon|locator|diagram/i.test(it.title || ""))
+          .slice(0, 10)
+          .forEach(it => {
+            let u = it.srcset[0].src;
+            if (u.startsWith("//")) u = "https:" + u;
+            add(bigger(u));
+          });
+      }
+      entry.list = list.slice(0, 5);
+      entry.pending = false;
+      entry.list.forEach(u => { const im = new Image(); im.src = u; });
+    }).catch(() => { entry.pending = false; });
+  });
+}
+
+/* ---------- 首頁 ---------- */
+function renderHome(){
+  mode = null;
+  subtitle.textContent = "睜大眼睛，揪出隱藏的錯字！";
+  app.innerHTML = `
+    <div class="fade">
+      <button class="mode-btn" onclick="startGame('idiom')">
+        <div class="t"><span class="emoji">📜</span>成語版</div>
+        <div class="d">10 個成語各藏著一個錯字。找出錯字、選出正確的字，並認識每個成語的意思。</div>
+      </button>
+      <button class="mode-btn" onclick="startGame('spot')">
+        <div class="t"><span class="emoji">🏞️</span>臺灣景點版</div>
+        <div class="d">10 個著名景點的名稱寫錯了（可能錯一個字，也可能錯兩個字）！答對後欣賞景點照片並認識三大特色。</div>
+      </button>
+    </div>`;
+}
+
+function startGame(m){
+  mode = m;
+  qIndex = 0;
+  if (m === "spot") prefetchImages();
+  subtitle.textContent = m === "idiom" ? "📜 成語版：每題有一個錯字" : "🏞️ 臺灣景點版：每題有一至兩個錯字";
+  renderQuestion();
+}
+
+/* ---------- 共用頂欄 ---------- */
+function topbarHTML(){
+  const dots = bank().map((_,i) =>
+    `<div class="dot ${i < qIndex ? "done" : i === qIndex ? "now" : ""}"></div>`).join("");
+  return `
+    <div class="topbar">
+      <span class="round">第 ${qIndex+1} / ${bank().length} 回合</span>
+      <button class="quit" onclick="renderHome()">回主選單</button>
+    </div>
+    <div class="dots">${dots}</div>`;
+}
+
+/* ---------- 第一階段：找錯字 ---------- */
+function renderQuestion(){
+  selected = new Set();
+  fixIdx = 0;
+  fixResults = [];
+  const hint = mode === "idiom"
+    ? "下面的成語裡有 <b>1 個</b>錯字，點選你認為寫錯的字，再按「確認」。"
+    : "下面的景點名稱裡有 <b>1～2 個</b>錯字，點選你認為寫錯的字（可複選），再按「確認」。";
+  const tiles = [...q().shown].map((c,i) =>
+    `<div class="ch" data-i="${i}" onclick="toggleChar(${i})">${esc(c)}</div>`).join("");
+  app.innerHTML = `
+    <div class="fade">
+      ${topbarHTML()}
+      <div class="card">
+        <p class="hint">${hint}</p>
+        <div class="chars" id="chars">${tiles}</div>
+        <div class="actions">
+          <button class="btn" id="confirmBtn" disabled onclick="confirmSelection()">確 認</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleChar(i){
+  const el = document.querySelector(`.ch[data-i="${i}"]`);
+  if (!el || el.classList.contains("locked")) return;
+  if (selected.has(i)) { selected.delete(i); el.classList.remove("selected"); }
+  else { selected.add(i); el.classList.add("selected"); }
+  document.getElementById("confirmBtn").disabled = selected.size === 0;
+}
+
+function confirmSelection(){
+  const errPos = new Set(q().errors.map(e => e.pos));
+  selectionCorrect = selected.size === errPos.size && [...selected].every(i => errPos.has(i));
+  if (selectionCorrect) renderFix();
+  else renderResult(false);
+}
+
+/* ---------- 第二階段：選正確字 ---------- */
+function fixContextHTML(){
+  // 顯示完整題目提示：已修正的字為綠色、目前要修的錯字為紅色並閃爍
+  const errList = q().errors;
+  return [...q().shown].map((c,i) => {
+    const k = errList.findIndex(e => e.pos === i);
+    if (k === -1) return `<div class="ch locked">${esc(c)}</div>`;
+    if (k < fixIdx) return `<div class="ch locked reveal-right">${esc(q().answer[i])}</div>`;
+    if (k === fixIdx) return `<div class="ch locked reveal-wrong current">${esc(c)}</div>`;
+    return `<div class="ch locked reveal-wrong">${esc(c)}</div>`;
+  }).join("");
+}
+
+function renderFix(){
+  const err = q().errors[fixIdx];
+  const wrongChar = q().shown[err.pos];
+  const total = q().errors.length;
+  const label = total > 1 ? `（第 ${fixIdx+1} / ${total} 個錯字）` : "";
+  const what = mode === "idiom" ? "這個成語" : "這個景點名稱";
+  const opts = shuffle([...err.opts]).map(o =>
+    `<button class="opt" data-c="${esc(o)}" onclick="pickFix('${esc(o)}')">${esc(o)}</button>`).join("");
+  app.innerHTML = `
+    <div class="fade">
+      ${topbarHTML()}
+      <div class="card">
+        <p class="hint">✅ 找對了！${label} 看著${what}想一想：</p>
+        <div class="chars">${fixContextHTML()}</div>
+        <div class="fix-q">紅色的錯字「<b>${esc(wrongChar)}</b>」應該改成哪個字？</div>
+        <div class="opts" id="opts">${opts}</div>
+      </div>
+    </div>`;
+}
+
+function pickFix(c){
+  const err = q().errors[fixIdx];
+  const right = c === err.right;
+  fixResults.push(right);
+  // 視覺回饋
+  document.querySelectorAll(".opt").forEach(b => {
+    b.disabled = true;
+    if (b.dataset.c === c) b.classList.add(right ? "picked-right" : "picked-wrong");
+    if (!right && b.dataset.c === err.right) b.classList.add("show-right");
+  });
+  setTimeout(() => {
+    fixIdx++;
+    if (fixIdx < q().errors.length) renderFix();
+    else renderResult(fixResults.every(r => r));
+  }, 900);
+}
+
+/* ---------- 第三階段：結果與介紹 ---------- */
+function answerHTML(){
+  const fixedPos = new Set(q().errors.map(e => e.pos));
+  return [...q().answer].map((c,i) =>
+    fixedPos.has(i) ? `<span class="fixed">${esc(c)}</span>` : esc(c)).join("");
+}
+
+function revealTilesHTML(){
+  // 顯示原題目，錯字標紅
+  const errPos = new Set(q().errors.map(e => e.pos));
+  return [...q().shown].map((c,i) =>
+    `<div class="ch locked ${errPos.has(i) ? "reveal-wrong" : ""}">${esc(c)}</div>`).join("");
+}
+
+function renderResult(allRight){
+  const isLast = qIndex === bank().length - 1;
+  const verdict = allRight
+    ? `<div class="verdict good">🎉 完全答對！</div>`
+    : selectionCorrect
+      ? `<div class="verdict bad">找對錯字了，但正確的字選錯囉！</div>`
+      : `<div class="verdict bad">❌ 沒找對錯字，正確答案是：</div>`;
+
+  let infoHTML = "";
+  if (mode === "idiom") {
+    infoHTML = `
+      <div class="explain">
+        <span class="label">📖 成語解釋——${esc(q().answer)}</span>
+        ${esc(q().meaning)}
+      </div>`;
+  } else {
+    const feats = q().features.map((f,i) =>
+      `<li data-n="${i+1}">${fmt(f)}</li>`).join("");
+    infoHTML = `
+      <div class="photo-box" id="photoBox"><div class="photo-fallback">🏞️</div></div>
+      <div class="photo-credit" id="photoCredit"></div>
+      <div class="gal-nav" id="galNav"></div>
+      <div class="explain">
+        <span class="label">📍 景點特色——${esc(q().answer)}</span>
+        <ul class="features">${feats}</ul>
+      </div>`;
+  }
+
+  app.innerHTML = `
+    <div class="fade">
+      ${topbarHTML()}
+      <div class="card">
+        ${verdict}
+        ${!selectionCorrect ? `<div class="chars">${revealTilesHTML()}</div>` : ""}
+        <div class="correct-answer">${answerHTML()}</div>
+        ${infoHTML}
+        <div class="actions">
+          <button class="btn green" onclick="nextQuestion()">${isLast ? "完成挑戰 🏁" : "下一題 ➜"}</button>
+        </div>
+      </div>
+    </div>`;
+
+  if (mode === "spot") loadPhoto();
+}
+
+let gal = {list:[], idx:0};
+
+function galShow(i){
+  if (!gal.list.length) return;
+  gal.idx = (i + gal.list.length) % gal.list.length;
+  const img = document.getElementById("galImg");
+  if (img) img.src = gal.list[gal.idx];
+  document.querySelectorAll(".gal-dot").forEach((d,k) =>
+    d.classList.toggle("on", k === gal.idx));
+}
+
+function loadPhoto(){
+  const box = document.getElementById("photoBox");
+  const nav = document.getElementById("galNav");
+  const credit = document.getElementById("photoCredit");
+  const title = q().wiki;
+  if (!imgCache[title]) prefetchImages();
+  const tryRender = () => {
+    const c = imgCache[title];
+    if (!c || c.pending) { setTimeout(tryRender, 400); return; }
+    if (!c.list.length || !box) return;
+    gal = {list: c.list, idx: 0};
+    const img = new Image();
+    img.id = "galImg";
+    img.alt = q().answer;
+    img.onload = () => {
+      box.innerHTML = "";
+      box.appendChild(img);
+      if (credit) credit.textContent = "圖片來源：維基百科／維基共享資源";
+      if (nav && c.list.length > 1) {
+        nav.innerHTML = `
+          <button class="gal-btn" onclick="galShow(gal.idx-1)" aria-label="上一張">‹</button>
+          <div class="gal-dots">${c.list.map((_,k) =>
+            `<span class="gal-dot ${k===0?"on":""}" onclick="galShow(${k})"></span>`).join("")}</div>
+          <button class="gal-btn" onclick="galShow(gal.idx+1)" aria-label="下一張">›</button>`;
+      }
+    };
+    img.onerror = () => {
+      // 第一張失敗就換下一張
+      gal.list.shift();
+      if (gal.list.length) img.src = gal.list[0];
+    };
+    img.src = c.list[0];
+  };
+  tryRender();
+}
+
+function nextQuestion(){
+  if (qIndex < bank().length - 1) { qIndex++; renderQuestion(); }
+  else renderEnd();
+}
+
+/* ---------- 結束畫面 ---------- */
+function renderEnd(){
+  const other = mode === "idiom" ? "spot" : "idiom";
+  const otherName = mode === "idiom" ? "🏞️ 挑戰臺灣景點版" : "📜 挑戰成語版";
+  app.innerHTML = `
+    <div class="card end fade">
+      <div class="big">🏆</div>
+      <h2>恭喜完成全部 10 回合！</h2>
+      <p>${mode === "idiom"
+        ? "你已經複習了 10 個常被寫錯的成語，下次寫作文時可別再寫錯囉！"
+        : "你已經認識了 10 個臺灣著名景點的正確寫法與特色，找時間親自去走走吧！"}</p>
+      <div class="actions">
+        <button class="btn" onclick="startGame('${mode}')">再玩一次</button>
+        <button class="btn ghost" onclick="startGame('${other}')">${otherName}</button>
+        <button class="btn ghost" onclick="renderHome()">回主選單</button>
+      </div>
+    </div>`;
+}
+
+/* ---------- 工具 ---------- */
+function shuffle(a){
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+renderHome();
+</script>
+</body>
+</html>
